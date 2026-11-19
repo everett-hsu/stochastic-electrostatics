@@ -1,104 +1,168 @@
+
+from pathlib import Path
+
 import numpy as np
+import matplotlib.pyplot as plt
 from scipy.sparse import diags, eye, kron
 from scipy.sparse.linalg import spsolve
-import matplotlib.pyplot as plt
 
-# Rectangular domain parameters
+
+# Physical parameters
 L = 1.0
 H = 0.75
 V0 = 1.0
 
-# Grid resolution
-nx = 80
-ny = 60
 
-h = L / nx
+def solve_finite_difference(nx, ny):
+    """Solve Laplace's equation on a rectangular grid."""
 
-# Grid coordinates
-x = np.linspace(0, L, nx + 1)
-y = np.linspace(0, H, ny + 1)
+    h = L / nx
+    if not np.isclose(h, H / ny):
+        raise ValueError("Grid spacings must be equal.")
 
-# Initialize the potential array
-V = np.zeros((ny + 1, nx + 1))
+    x = np.linspace(0, L, nx + 1)
+    y = np.linspace(0, H, ny + 1)
 
-# Apply the top boundary condition
-V[-1, :] = V0 * np.sin(np.pi * x / L)
+    # Apply boundary conditions
+    V = np.zeros((ny + 1, nx + 1))
+    V[-1, :] = V0 * np.sin(np.pi * x / L)
 
-print("Grid shape:", V.shape)
-print("Grid spacing:", h)
-print("Top-center voltage:", V[-1, nx // 2])
+    # Number of interior unknowns
+    mx, my = nx - 1, ny - 1
 
-# Number of interior grid points
-mx = nx - 1
-my = ny - 1
+    # Five-point Laplacian
+    Tx = diags(
+        [-np.ones(mx - 1), 4 * np.ones(mx), -np.ones(mx - 1)],
+        [-1, 0, 1],
+        format="csr"
+    )
 
-# Horizontal neighbor interactions
-Tx = diags(
-    [-np.ones(mx - 1), 4 * np.ones(mx), -np.ones(mx - 1)],
-    [-1, 0, 1],
-    format="csr"
-)
+    Ty = diags(
+        [-np.ones(my - 1), -np.ones(my - 1)],
+        [-1, 1],
+        shape=(my, my),
+        format="csr"
+    )
 
-# Vertical neighbor interactions
-Ty = diags(
-    [-np.ones(my - 1), -np.ones(my - 1)],
-    [-1, 1],
-    shape=(my, my),
-    format="csr"
-)
+    A = kron(eye(my), Tx) + kron(Ty, eye(mx))
+    A = A.tocsr()
 
-# Assemble the two-dimensional five-point Laplacian
-A = kron(eye(my), Tx) + kron(Ty, eye(mx))
-A = A.tocsr()
+    # Boundary contributions
+    b = np.zeros((my, mx))
+    b[-1, :] = V[-1, 1:-1]
 
-# Right-hand side: contributions from boundary voltages
-b = np.zeros((my, mx))
-b[-1, :] = V[-1, 1:-1]
+    # Solve and reconstruct potential
+    v = spsolve(A, b.ravel())
+    V[1:-1, 1:-1] = v.reshape(my, mx)
 
-print("Matrix dimensions:", A.shape)
-print("Nonzero entries:", A.nnz)
+    return x, y, V
 
-# Solve the sparse linear system
-v = spsolve(A, b.ravel())
 
-# Insert interior voltages into the full grid
-V[1:-1, 1:-1] = v.reshape(my, mx)
+def exact_potential(x, y):
+    """Analytical solution from separation of variables."""
+    return (
+        V0 * np.sin(np.pi * x / L)
+        * np.sinh(np.pi * y / L)
+        / np.sinh(np.pi * H / L)
+    )
 
-# Numerical potential at the rectangle center
-numerical = V[ny // 2, nx // 2]
 
-# Exact analytical solution at the center
-exact = V0 * np.sinh(np.pi * H / (2 * L)) / np.sinh(np.pi * H / L)
+# Run experiments only when executing this file directly
+if __name__ == "__main__":
 
-# Absolute numerical error
-error = abs(numerical - exact)
+    # Grid resolutions (same physical rectangle)
+    resolutions = [(40, 30), (80, 60),
+                   (160, 120), (320, 240)]
 
-print(f"Numerical potential: {numerical:.8f}")
-print(f"Exact potential:     {exact:.8f}")
-print(f"Absolute error:      {error:.8f}")
+    spacings = []
+    errors = []
+    exact = exact_potential(L / 2, H / 2)
 
-# Create the coordinate grid
-X, Y = np.meshgrid(x, y)
+    print(f"Exact center potential: {exact:.10f}\n")
+    print(" nx    ny        h         Error")
 
-fig, ax = plt.subplots(figsize=(8, 6))
+    for nx, ny in resolutions:
 
-# Plot the numerical potential
-heatmap = ax.pcolormesh(X, Y, V, shading="auto", cmap="viridis")
-fig.colorbar(heatmap, ax=ax, label="Potential (V)")
+        x, y, V = solve_finite_difference(nx, ny)
 
-# Draw equipotential contours
-contours = ax.contour(X, Y, V, colors="white", levels=10, linewidths=0.8)
-ax.clabel(contours, fontsize=8)
+        h = L / nx
+        numerical = V[ny // 2, nx // 2]
+        error = abs(numerical - exact)
 
-# Mark the evaluation point
-ax.plot(L / 2, H / 2, "ro", label="Evaluation point")
+        spacings.append(h)
+        errors.append(error)
 
-ax.set_xlabel("x")
-ax.set_ylabel("y")
-ax.set_title("Finite-Difference Electrostatic Potential")
-ax.set_aspect("equal")
-ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12))
+        print(f"{nx:4d}  {ny:4d}  {h:9.6f}  {error:.10f}")
 
-fig.tight_layout()
-plt.savefig("figures/finite_difference_potential.png", dpi=300)
-plt.show()
+    # Observed convergence order
+    print("\nObserved convergence orders:")
+
+    for i in range(1, len(errors)):
+        p = np.log2(errors[i - 1] / errors[i])
+        print(f"{resolutions[i - 1][0]} -> "
+              f"{resolutions[i][0]}: p = {p:.4f}")
+
+    # Figure output directory
+    figures_dir = Path(__file__).resolve().parent.parent / "figures"
+    figures_dir.mkdir(exist_ok=True)
+
+    # Convergence figure
+    h_values = np.array(spacings)
+
+    fig, ax = plt.subplots(figsize=(7, 5))
+
+    ax.loglog(h_values, errors, "o-", label="Numerical error")
+
+    # Theoretical second-order reference
+    reference = errors[0] * (h_values / h_values[0])**2
+    ax.loglog(h_values, reference, "--", label=r"$O(h^2)$ reference")
+
+    ax.set_xlabel("Grid spacing h")
+    ax.set_ylabel("Absolute error at rectangle center")
+    ax.set_title("Finite-Difference Grid Convergence")
+    ax.grid(True, which="both", alpha=0.3)
+    ax.legend()
+
+    fig.tight_layout()
+    fig.savefig(figures_dir / "finite_difference_convergence.png",
+                dpi=300)
+
+
+
+
+    # Potential heatmap from the finest grid
+    X, Y = np.meshgrid(x, y)
+    fig2, ax2 = plt.subplots(figsize=(8, 6))
+
+    heatmap = ax2.pcolormesh(X, Y, V, shading="auto",
+                            cmap="viridis")
+    fig2.colorbar(heatmap, ax=ax2, label="Potential (V)")
+
+    contours = ax2.contour(X, Y, V, colors="white",
+                           levels=10, linewidths=0.8)
+    ax2.clabel(contours, fontsize=8)
+
+    ax2.plot(L / 2, H / 2, "ro", label="Evaluation point")
+
+    ax2.set_xlabel("x")
+    ax2.set_ylabel("y")
+    ax2.set_title(
+        "Finite-Difference Electrostatic Potential",
+        loc="left"
+    )
+    ax2.set_aspect("equal")
+
+    ax2.legend(
+        loc="lower right",
+        bbox_to_anchor=(1.0, 1.01),
+        borderaxespad=0
+    )
+
+    fig2.tight_layout()
+    fig2.savefig(figures_dir / "finite_difference_potential.png",
+                 dpi=300)
+
+    plt.show()
+
+
+
