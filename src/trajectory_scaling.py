@@ -1,12 +1,19 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from pathlib import Path
+
 from lattice_random_walk import random_walk
 from walk_on_spheres import walk_on_spheres
+
+figures_dir = Path(__file__).resolve().parent.parent / "figures"
+figures_dir.mkdir(exist_ok=True)
 
 L = 1.0
 N = 1000
 
+
 # Lattice random walk
+
 resolutions = [(20, 15), (40, 30),
                (80, 60), (160, 120)]
 
@@ -31,6 +38,7 @@ for nx, ny in resolutions:
 
 
 # Walk on Spheres
+
 epsilon_values = [1e-2, 1e-3, 1e-4,
                   1e-5, 1e-6, 1e-7, 1e-8]
 
@@ -50,6 +58,9 @@ for epsilon in epsilon_values:
     print("Epsilon:", epsilon,
           "Average jumps:", np.mean(steps))
 
+
+# Lattice scaling figure
+
 h_values = np.array(h_values)
 mean_steps = np.array(mean_steps)
 
@@ -60,7 +71,7 @@ print("Lattice scaling exponent:", p)
 
 reference = mean_steps[0] * (h_values / h_values[0])**(-2)
 
-plt.figure()
+plt.figure(figsize=(7, 5))
 plt.loglog(h_values, mean_steps, "o-", label="Measured")
 plt.loglog(h_values, reference, "--", label=r"$h^{-2}$")
 
@@ -68,8 +79,14 @@ plt.xlabel("Grid spacing h")
 plt.ylabel("Average steps")
 plt.title("Lattice Random Walk Scaling")
 plt.legend()
-plt.grid(True, which="both")
-plt.show()
+plt.grid(True, which="both", alpha=0.3)
+plt.tight_layout()
+
+plt.savefig(figures_dir / "lattice_trajectory_scaling.png",
+            dpi=300)
+
+
+# Walk on Spheres scaling figure
 
 epsilon_values = np.array(epsilon_values)
 mean_jumps = np.array(mean_jumps)
@@ -83,7 +100,7 @@ print("WoS intercept:", b)
 
 reference = m * log_epsilon + b
 
-plt.figure()
+plt.figure(figsize=(7, 5))
 plt.semilogx(epsilon_values, mean_jumps, "o-", label="Measured")
 plt.semilogx(epsilon_values, reference, "--", label="Logarithmic fit")
 
@@ -91,5 +108,10 @@ plt.xlabel("Stopping tolerance")
 plt.ylabel("Average jumps")
 plt.title("Walk on Spheres Trajectory Scaling")
 plt.legend()
-plt.grid(True, which="both")
+plt.grid(True, which="both", alpha=0.3)
+plt.tight_layout()
+
+plt.savefig(figures_dir / "wos_trajectory_scaling.png",
+            dpi=300)
+
 plt.show()
