@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
+from experiment_io import save_csv
 
 from lattice_random_walk import random_walk
 from walk_on_spheres import walk_on_spheres
@@ -10,15 +11,18 @@ figures_dir.mkdir(exist_ok=True)
 
 L = 1.0
 N = 1000
+seed = 459
+np.random.seed(seed)
 
 
 # Lattice random walk
 
-resolutions = [(20, 15), (40, 30),
+resolutions = [(16, 12), (40, 30),
                (80, 60), (160, 120)]
 
 h_values = []
 mean_steps = []
+se_steps = []
 
 for nx, ny in resolutions:
 
@@ -33,6 +37,7 @@ for nx, ny in resolutions:
 
     h_values.append(h)
     mean_steps.append(np.mean(steps))
+    se_steps.append(np.std(steps, ddof=1) / np.sqrt(N))
 
     print("h:", h, "Average steps:", np.mean(steps))
 
@@ -43,6 +48,7 @@ epsilon_values = [1e-2, 1e-3, 1e-4,
                   1e-5, 1e-6, 1e-7, 1e-8]
 
 mean_jumps = []
+se_jumps = []
 
 for epsilon in epsilon_values:
 
@@ -54,6 +60,7 @@ for epsilon in epsilon_values:
             return_steps=True, epsilon=epsilon)
 
     mean_jumps.append(np.mean(steps))
+    se_jumps.append(np.std(steps, ddof=1) / np.sqrt(N))
 
     print("Epsilon:", epsilon,
           "Average jumps:", np.mean(steps))
@@ -68,6 +75,11 @@ p, b = np.polyfit(np.log(h_values),
                   np.log(mean_steps), 1)
 
 print("Lattice scaling exponent:", p)
+
+save_csv("lattice_trajectory_scaling.csv",
+         ["nx", "ny", "h", "N", "seed", "mean_steps", "SE_steps", "fit_exponent"],
+         [(nx, ny, h, N, seed, mean, se, p)
+          for (nx, ny), h, mean, se in zip(resolutions, h_values, mean_steps, se_steps)])
 
 reference = mean_steps[0] * (h_values / h_values[0])**(-2)
 
@@ -97,6 +109,11 @@ m, b = np.polyfit(log_epsilon, mean_jumps, 1)
 
 print("WoS scaling slope:", m)
 print("WoS intercept:", b)
+
+save_csv("wos_trajectory_scaling.csv",
+         ["epsilon", "N", "seed", "mean_jumps", "SE_jumps", "fit_slope", "fit_intercept"],
+         [(epsilon, N, seed, mean, se, m, b)
+          for epsilon, mean, se in zip(epsilon_values, mean_jumps, se_jumps)])
 
 reference = m * log_epsilon + b
 

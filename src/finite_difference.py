@@ -1,5 +1,6 @@
 
 from pathlib import Path
+from experiment_io import save_csv
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -76,6 +77,7 @@ if __name__ == "__main__":
 
     spacings = []
     errors = []
+    rows = []
     exact = exact_potential(L / 2, H / 2)
 
     print(f"Exact center potential: {exact:.10f}\n")
@@ -91,6 +93,8 @@ if __name__ == "__main__":
 
         spacings.append(h)
         errors.append(error)
+        order = np.log2(errors[-2] / error) if len(errors) > 1 else ""
+        rows.append((nx, ny, h, numerical, exact, error, order))
 
         print(f"{nx:4d}  {ny:4d}  {h:9.6f}  {error:.10f}")
 
@@ -101,6 +105,10 @@ if __name__ == "__main__":
         p = np.log2(errors[i - 1] / errors[i])
         print(f"{resolutions[i - 1][0]} -> "
               f"{resolutions[i][0]}: p = {p:.4f}")
+
+    save_csv("finite_difference_convergence.csv",
+             ["nx", "ny", "h", "potential_V", "exact_V", "absolute_error_V", "order"],
+             rows)
 
     # Figure output directory
     figures_dir = Path(__file__).resolve().parent.parent / "figures"
@@ -163,6 +171,3 @@ if __name__ == "__main__":
                  dpi=300)
 
     plt.show()
-
-
-

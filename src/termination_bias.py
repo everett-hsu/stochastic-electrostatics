@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
+from experiment_io import save_csv
 
 from walk_on_spheres import jump, distance_to_boundary, boundary_voltage
 from finite_difference import exact_potential
@@ -8,7 +9,8 @@ from finite_difference import exact_potential
 figures_dir = Path(__file__).resolve().parent.parent / "figures"
 figures_dir.mkdir(exist_ok=True)
 
-np.random.seed(461)
+seed = 461
+np.random.seed(seed)
 
 N = 10000
 
@@ -54,6 +56,11 @@ for epsilon in epsilon_values:
 
 bias_values = np.array(bias_values)
 standard_errors = np.array(standard_errors)
+
+save_csv("wos_termination_bias.csv",
+         ["epsilon", "N", "seed", "bias_V", "SE_V"],
+         zip(epsilon_values, [N] * len(epsilon_values),
+             [seed] * len(epsilon_values), bias_values, standard_errors))
 
 plt.figure(figsize=(7, 5))
 

@@ -2,6 +2,7 @@ import numpy as np
 import time
 import matplotlib.pyplot as plt
 from pathlib import Path
+from experiment_io import save_csv
 
 from lattice_random_walk import random_walk
 from walk_on_spheres import walk_on_spheres
@@ -16,6 +17,8 @@ H = 0.75
 nx = 40
 ny = 30
 N = 10000
+seed = 458
+np.random.seed(seed)
 
 V_exact = exact_potential(L / 2, H / 2)
 
@@ -44,7 +47,7 @@ steps = np.zeros(N)
 
 for k in range(N):
     results[k], steps[k] = random_walk(
-        nx // 2, ny // 2, return_steps=True)
+        nx // 2, ny // 2, return_steps=True, nx=nx, ny=ny)
 
 time_lrw = time.perf_counter() - start
 steps_lrw = np.mean(steps)
@@ -70,7 +73,7 @@ steps = np.zeros(N)
 
 for k in range(N):
     results[k], steps[k] = walk_on_spheres(
-        L / 2, H / 2, return_steps=True)
+        L / 2, H / 2, return_steps=True, epsilon=1e-4)
 
 time_wos = time.perf_counter() - start
 steps_wos = np.mean(steps)
@@ -85,6 +88,18 @@ print("Standard error:", SE_wos)
 print("Execution time:", time_wos)
 print("Time per trajectory:", time_wos / N)
 print("Average jumps:", steps_wos)
+
+
+save_csv("efficiency_comparison.csv",
+         ["method", "seed", "nx", "ny", "h", "epsilon", "N",
+          "potential_V", "exact_V", "absolute_error_V", "SE_V",
+          "runtime_s", "seconds_per_trajectory", "mean_steps"],
+         [("FD", "", nx, ny, L / nx, "", "", V_fd, V_exact,
+           abs(V_fd - V_exact), "", time_fd, "", ""),
+          ("LRW", seed, nx, ny, L / nx, "", N, V_lrw, V_exact,
+           abs(V_lrw - V_exact), SE_lrw, time_lrw, time_lrw / N, steps_lrw),
+          ("WoS", seed, "", "", "", 1e-4, N, V_wos, V_exact,
+           abs(V_wos - V_exact), SE_wos, time_wos, time_wos / N, steps_wos)])
 
 
 # Runtime comparison figure

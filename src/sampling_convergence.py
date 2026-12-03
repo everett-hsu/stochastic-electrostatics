@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
+from experiment_io import save_csv
 
 from lattice_random_walk import random_walk
 from walk_on_spheres import walk_on_spheres
@@ -8,7 +9,8 @@ from walk_on_spheres import walk_on_spheres
 figures_dir = Path(__file__).resolve().parent.parent / "figures"
 figures_dir.mkdir(exist_ok=True)
 
-np.random.seed(460)
+seed = 460
+np.random.seed(seed)
 
 N_values = np.array([100, 250, 500, 1000, 2500, 5000])
 trials = 30
@@ -28,16 +30,18 @@ def sampling_experiment(solver, x, y):
         for i, N in enumerate(N_values):
             estimates[t, i] = np.mean(results[:N])
 
-    return np.std(estimates, axis=0, ddof=1)
+    return estimates
 
 
 # Run experiments
 
 print("Running lattice experiment...")
-sd_lrw = sampling_experiment(random_walk, 20, 15)
+est_lrw = sampling_experiment(random_walk, 20, 15)
+sd_lrw = np.std(est_lrw, axis=0, ddof=1)
 
 print("Running WoS experiment...")
-sd_wos = sampling_experiment(walk_on_spheres, 0.5, 0.375)
+est_wos = sampling_experiment(walk_on_spheres, 0.5, 0.375)
+sd_wos = np.std(est_wos, axis=0, ddof=1)
 
 
 # Calculate scaling exponents
@@ -50,6 +54,17 @@ print("WoS exponent:", p_wos)
 
 for i, N in enumerate(N_values):
     print("N:", N, "LRW SD:", sd_lrw[i], "WoS SD:", sd_wos[i])
+
+
+save_csv("sampling_convergence.csv",
+         ["N", "trials", "seed", "LRW_SD_V", "WoS_SD_V", "LRW_exponent", "WoS_exponent"],
+         [(N, trials, seed, lrw, wos, p_lrw, p_wos)
+          for N, lrw, wos in zip(N_values, sd_lrw, sd_wos)])
+
+save_csv("sampling_trials.csv",
+         ["trial", "N", "seed", "LRW_estimate_V", "WoS_estimate_V"],
+         [(t + 1, N, seed, est_lrw[t, i], est_wos[t, i])
+          for t in range(trials) for i, N in enumerate(N_values)])
 
 
 # Theoretical reference
