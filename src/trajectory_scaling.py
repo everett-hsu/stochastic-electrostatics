@@ -1,0 +1,95 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from lattice_random_walk import random_walk
+from walk_on_spheres import walk_on_spheres
+
+L = 1.0
+N = 1000
+
+# Lattice random walk
+resolutions = [(20, 15), (40, 30),
+               (80, 60), (160, 120)]
+
+h_values = []
+mean_steps = []
+
+for nx, ny in resolutions:
+
+    steps = np.zeros(N)
+
+    for k in range(N):
+        voltage, steps[k] = random_walk(
+            nx // 2, ny // 2,
+            return_steps=True, nx=nx, ny=ny)
+
+    h = L / nx
+
+    h_values.append(h)
+    mean_steps.append(np.mean(steps))
+
+    print("h:", h, "Average steps:", np.mean(steps))
+
+
+# Walk on Spheres
+epsilon_values = [1e-2, 1e-3, 1e-4,
+                  1e-5, 1e-6, 1e-7, 1e-8]
+
+mean_jumps = []
+
+for epsilon in epsilon_values:
+
+    steps = np.zeros(N)
+
+    for k in range(N):
+        voltage, steps[k] = walk_on_spheres(
+            0.5, 0.375,
+            return_steps=True, epsilon=epsilon)
+
+    mean_jumps.append(np.mean(steps))
+
+    print("Epsilon:", epsilon,
+          "Average jumps:", np.mean(steps))
+
+h_values = np.array(h_values)
+mean_steps = np.array(mean_steps)
+
+p, b = np.polyfit(np.log(h_values),
+                  np.log(mean_steps), 1)
+
+print("Lattice scaling exponent:", p)
+
+reference = mean_steps[0] * (h_values / h_values[0])**(-2)
+
+plt.figure()
+plt.loglog(h_values, mean_steps, "o-", label="Measured")
+plt.loglog(h_values, reference, "--", label=r"$h^{-2}$")
+
+plt.xlabel("Grid spacing h")
+plt.ylabel("Average steps")
+plt.title("Lattice Random Walk Scaling")
+plt.legend()
+plt.grid(True, which="both")
+plt.show()
+
+epsilon_values = np.array(epsilon_values)
+mean_jumps = np.array(mean_jumps)
+
+log_epsilon = np.log10(1 / epsilon_values)
+
+m, b = np.polyfit(log_epsilon, mean_jumps, 1)
+
+print("WoS scaling slope:", m)
+print("WoS intercept:", b)
+
+reference = m * log_epsilon + b
+
+plt.figure()
+plt.semilogx(epsilon_values, mean_jumps, "o-", label="Measured")
+plt.semilogx(epsilon_values, reference, "--", label="Logarithmic fit")
+
+plt.xlabel("Stopping tolerance")
+plt.ylabel("Average jumps")
+plt.title("Walk on Spheres Trajectory Scaling")
+plt.legend()
+plt.grid(True, which="both")
+plt.show()
